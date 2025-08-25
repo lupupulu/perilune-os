@@ -43,6 +43,14 @@ EFI_STATUS ParseElfAndLoad(
     VOID *ElfData,
     VOID **EntryPoint
 );
+EFI_STATUS FindAcpiTables(
+    EFI_SYSTEM_TABLE *SystemTable,
+    PERILUNE_ACPI_DATA *AcpiData
+);
+INTN CompareGUID(
+    const EFI_GUID *a,
+    const EFI_GUID *b
+);
 
 
 
@@ -201,6 +209,7 @@ EFI_STATUS ExitBootServicesAndStartKernel(
     MemoryData.DescriptorSize=DescriptorSize;
     MemoryData.DescriptorVersion=DescriptorVersion;
     MemoryData.MemoryMap=MemoryMap;
+    FindAcpiTables(SystemTable,&MemoryData.AcpiData);
 
     static PERILUNE_FRAME_BUFFER_INFO FrameBufferInfo={};
     if(GOP){
@@ -353,7 +362,7 @@ EFI_STATUS LoadKernel(
     File->Close(File);
 
 
-    VOID *EntryPoint = NULL;
+    VOID *EntryPoint=NULL;
     Status=ParseElfAndLoad(SystemTable,*Buffer,&EntryPoint);
     if(EFI_ERROR(Status)){
         BootService->FreePool(*Buffer);
@@ -410,7 +419,7 @@ EFI_STATUS ParseElfAndLoad(
     VOID *ElfData,
     VOID **EntryPoint
 ){
-    Elf64_Ehdr *ehdr=(Elf64_Ehdr *)ElfData;
+    Elf64_Ehdr *ehdr=(Elf64_Ehdr*)ElfData;
     if(*(UINT32*)ehdr->e_ident!=0x464C457F){
         #ifdef PRINT
             Cout->OutputString(Cout,L"Invalid ELF magic.\n\r");
@@ -430,8 +439,8 @@ EFI_STATUS ParseElfAndLoad(
     for(UINT16 i=0;i<ehdr->e_phnum;i++){
         if(phdr[i].p_type!=1)continue; // PT_LOAD
 
-        UINT8 *seg_src=(UINT8 *)ElfData+phdr[i].p_offset;
-        UINT8 *seg_dest=(UINT8 *)phdr[i].p_vaddr;
+        UINT8 *seg_src=(UINT8*)ElfData+phdr[i].p_offset;
+        UINT8 *seg_dest=(UINT8*)phdr[i].p_vaddr;
 
         BootService->CopyMem(seg_dest,seg_src,phdr[i].p_filesz);
 
@@ -449,8 +458,51 @@ EFI_STATUS ParseElfAndLoad(
         // #endif
     }
 
-    *EntryPoint = (VOID *)ehdr->e_entry;
+    *EntryPoint=(VOID*)ehdr->e_entry;
     return EFI_SUCCESS;
+}
+
+EFI_STATUS FindAcpiTables(
+    EFI_SYSTEM_TABLE *SystemTable,
+    PERILUNE_ACPI_DATA *AcpiData
+){
+    EFI_GUID Acpi20Guid=EFI_ACPI_20_TABLE_GUID;
+    EFI_GUID AcpiGuid=ACPI_TABLE_GUID;
+
+    AcpiData->RSDP=0;
+    AcpiData->XSDT=0;
+    AcpiData->FADT=0;
+    AcpiData->MADT=0;
+    AcpiData->MCFG=0;
+
+    for(UINTN i=0;i<SystemTable->NumberOfTableEntries;i++){
+        EFI_CONFIGURATION_TABLE *table=&SystemTable->ConfigurationTable[i];
+
+        if(CompareGUID(&table->VendorGuid,&Acpi20Guid)){
+            AcpiData->RSDP=(EFI_PHYSICAL_ADDRESS)table->VendorTable;
+        }
+        else if(CompareGUID(&table->VendorGuid,&AcpiGuid)){
+            AcpiData->RSDP=(EFI_PHYSICAL_ADDRESS)table->VendorTable;
+        }
+    }
+    if(AcpiData->RSDP==0){
+        return EFI_NOT_FOUND;
+    }
+
+    return EFI_SUCCESS;
+}
+
+INTN CompareGUID(
+    const EFI_GUID *a,
+    const EFI_GUID *b
+){
+    if(
+        *(UINTN*)a==*(UINTN*)b&&
+        *(UINT64*)((void*)a+8)==*(UINT64*)((void*)b+8)
+    ){
+        return 1;
+    }
+    return 0;
 }
 
 

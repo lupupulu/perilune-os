@@ -89,6 +89,7 @@ global enable_interrupts
 global disable_interrupts
 global isr_common_stub
 global irq_common_stub
+global enable_syscall
 
 %macro ISR_NOERRCODE 1
 global isr%1
@@ -332,4 +333,65 @@ enable_interrupts:
 
 disable_interrupts:
     cli
+    ret
+
+syscall_entry:
+    ; swapgs
+    ; mov [gs:0], rsp
+    ; mov rsp, [gs:8]
+
+    ; push rcx
+    ; push r11
+    ; push rbp
+    ; push rbx
+    ; push r12
+    ; push r13
+    ; push r14
+    ; push r15
+
+    ; mov rdi, rax
+    ; mov rsi, rdi
+    ; mov rdx, rsi
+    ; mov rcx, rdx
+    ; mov r8, r10
+    ; mov r9, r8
+    ; call syscall_handler
+
+    ; pop r15
+    ; pop r14
+    ; pop r13
+    ; pop r12
+    ; pop rbx
+    ; pop rbp
+    ; pop r11
+    ; pop rcx
+
+    ; swapgs
+    ; o64 sysret
+
+enable_syscall:
+    ; IA32_STAR (CS = 0x08, SS = 0x10 for kernel; CS = 0x1B | 3, SS = 0x23 | 3 for user)
+    mov ecx, 0xC0000081
+    mov edx, 0x00180008
+    xor eax, eax
+    wrmsr
+
+    ; IA32_LSTAR (syscall_entry)
+    mov ecx, 0xC0000082
+    lea rax, [rel syscall_entry]
+    mov rdx, rax
+    shr rdx, 32
+    wrmsr
+
+    ; IA32_FMASK (IF)
+    mov ecx, 0xC0000084
+    mov eax, 0x200
+    xor edx, edx
+    wrmsr
+
+    ; syscall (EFER.SCE)
+    mov ecx, 0xC0000080
+    rdmsr
+    or eax, 1
+    wrmsr
     ret

@@ -1,5 +1,5 @@
-CC = gcc -std=c99 -g -m64
-MINGW = x86_64-w64-mingw32-gcc -std=c99 -O2 -g -m64
+CC = gcc -std=c99 -g -m64 -O2
+MINGW = x86_64-w64-mingw32-gcc -std=c99 -O2 -g -m64 -DPRINT
 ASM = nasm -g
 LD = ld
 QEMU = qemu-system-x86_64 -cpu qemu64
@@ -13,7 +13,7 @@ system/EFI/BOOT/BOOTX64.EFI: build/boot.efi build/kernel.elf
 
 
 # kernrl
-build/kernel.elf: build/kernel.o build/cpu.o build/memory.o
+build/kernel.elf: build/kernel.o build/cpu.o build/memory.o build/device.o build/print.o
 	$(LD) -nostdlib -static -T"kernel/link.ld" -o $@ $^
 
 build/kernel.o: kernel/main.c
@@ -23,6 +23,12 @@ build/cpu.o: kernel/cpu.asm
 	$(ASM) -f elf64 $< -o $@
 
 build/memory.o: kernel/memory.c
+	$(CC) -Iboot -fno-stack-protector -fno-builtin -fno-PIC -nostdlib -c $< -o $@
+
+build/device.o: kernel/device.c
+	$(CC) -Iboot -fno-stack-protector -fno-builtin -fno-PIC -nostdlib -c $< -o $@
+
+build/print.o: kernel/print.c
 	$(CC) -Iboot -fno-stack-protector -fno-builtin -fno-PIC -nostdlib -c $< -o $@
 
 
@@ -38,17 +44,34 @@ build/ltag: tools/ltag.c
 
 
 
-
-
 run-only:
 	$(QEMU) -bios /usr/share/ovmf/x64/OVMF.4m.fd \
 			-net none \
 			-drive file=fat:rw:system,index=0,format=vvfat \
-			-vga std \
+			-machine q35 \
 			-m 4G \
 			-serial stdio
 
-run:
+
+perilune.qcow2: system/EFI/BOOT/BOOTX64.EFI
+	dd if=/dev/zero of=perilune.img bs=1M count=256
+	mkfs.fat -F 32 perilune.img
+	mmd -i perilune.img ::/EFI
+	mmd -i perilune.img ::/EFI/BOOT
+	mcopy -i perilune.img system/EFI/BOOT/BOOTX64.EFI ::/EFI/BOOT/
+	mcopy -i perilune.img build/kernel.elf ::
+	qemu-img convert -f raw -O qcow2 perilune.img perilune.qcow2
+run-img: perilune.qcow2
+	$(QEMU) -bios /usr/share/ovmf/x64/OVMF.4m.fd \
+			-net none \
+			-drive file=perilune.qcow2,if=none,id=boot_drive,format=qcow2 \
+			-device ide-hd,drive=boot_drive,bus=ide.0 \
+			-cpu qemu64 \
+			-machine q35 \
+			-m 4G \
+			-serial stdio
+
+run: system/EFI/BOOT/BOOTX64.EFI
 	@echo "Launch QEMU (localhost:1234)..."
 	@$(TERMINAL) -T "QEMU" make qemu-run &
 	@sleep 1
@@ -59,7 +82,7 @@ qemu-run:
 	$(QEMU) -bios /usr/share/ovmf/x64/OVMF.4m.fd \
 			-net none \
 			-drive file=fat:rw:system,index=0,format=vvfat \
-			-vga std \
+			-machine q35 \
 			-m 4G \
 			-serial stdio \
 			-s -S
@@ -74,3 +97,4 @@ clean:
 	-rm -rf build system
 	-mkdir build
 	-mkdir system
+	-rm perilune.iso perilune.qcow2 perilune.img
