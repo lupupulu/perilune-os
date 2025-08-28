@@ -15,7 +15,7 @@ ifeq ($(DEBUG),1)
 endif
 
 ifeq ($(OPTIMIZE),1)
-	CC += O2
+	CC += -O2
 endif
 
 system/EFI/BOOT/BOOTX64.EFI: build/boot.efi build/kernel.elf
