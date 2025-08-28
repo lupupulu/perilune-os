@@ -84,12 +84,12 @@ section .text
 global gdt_init
 global tss_init
 global idt_init
-global idt_load
 global enable_interrupts
 global disable_interrupts
 global isr_common_stub
 global irq_common_stub
 global enable_syscall
+extern interrupt_handler
 
 %macro ISR_NOERRCODE 1
 global isr%1
@@ -138,18 +138,18 @@ ISR_ERRCODE 17 ; Alignment check
 ISR_NOERRCODE 18 ; Machine check
 ISR_NOERRCODE 19 ; SIMD floating point
 
-ISR_NOERRCODE 20  ; 虚拟化异常
-ISR_NOERRCODE 21  ; 控制保护异常
-ISR_NOERRCODE 22  ; 保留
-ISR_NOERRCODE 23  ; 保留
-ISR_NOERRCODE 24  ; 保留
-ISR_NOERRCODE 25  ; 保留
-ISR_NOERRCODE 26  ; 保留
-ISR_NOERRCODE 27  ; 保留
-ISR_NOERRCODE 28  ; 超线程管理异常
-ISR_NOERRCODE 29  ; 安全异常
-ISR_ERRCODE 30  ; SEH 异常
-ISR_NOERRCODE 31  ; 保留
+ISR_NOERRCODE 20  ; Virtualization exception
+ISR_NOERRCODE 21  ; Control protection exception
+ISR_NOERRCODE 22  ; Reserved
+ISR_NOERRCODE 23  ; Reserved
+ISR_NOERRCODE 24  ; Reserved
+ISR_NOERRCODE 25  ; Reserved
+ISR_NOERRCODE 26  ; Reserved
+ISR_NOERRCODE 27  ; Reserved
+ISR_NOERRCODE 28  ; Hypervisor injection exception
+ISR_NOERRCODE 29  ; VMM communication exception
+ISR_ERRCODE 30  ; Security exception
+ISR_NOERRCODE 31  ; Reserved
 
 ; IRQ (32-47)
 IRQ 0,32 ; System timer
@@ -170,83 +170,83 @@ IRQ 14,46 ; Primary IDE
 IRQ 15,47 ; Secondary IDE
 
 isr_common_stub:
-    ; push rax
-    ; push rbx
-    ; push rcx
-    ; push rdx
-    ; push rsi
-    ; push rdi
-    ; push rbp
-    ; push r8
-    ; push r9
-    ; push r10
-    ; push r11
-    ; push r12
-    ; push r13
-    ; push r14
-    ; push r15
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
 
-    ; mov rdi, rsp
-    ; ; call interrupt_handler
+    mov rdi, rsp
+    call interrupt_handler
 
-    ; pop r15
-    ; pop r14
-    ; pop r13
-    ; pop r12
-    ; pop r11
-    ; pop r10
-    ; pop r9
-    ; pop r8
-    ; pop rbp
-    ; pop rdi
-    ; pop rsi
-    ; pop rdx
-    ; pop rcx
-    ; pop rbx
-    ; pop rax
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
 
-    ; add rsp,16
+    add rsp,16
 
     sti
     iretq
 
 irq_common_stub:
-    ; push rax
-    ; push rbx
-    ; push rcx
-    ; push rdx
-    ; push rsi
-    ; push rdi
-    ; push rbp
-    ; push r8
-    ; push r9
-    ; push r10
-    ; push r11
-    ; push r12
-    ; push r13
-    ; push r14
-    ; push r15
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
 
-    ; mov rdi, rsp
-    ; call interrupt_handler
+    mov rdi, rsp
+    call interrupt_handler
 
-    ; pop r15
-    ; pop r14
-    ; pop r13
-    ; pop r12
-    ; pop r11
-    ; pop r10
-    ; pop r9
-    ; pop r8
-    ; pop rbp
-    ; pop rdi
-    ; pop rsi
-    ; pop rdx
-    ; pop rcx
-    ; pop rbx
-    ; pop rax
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
 
-    ; add rsp,16
+    add rsp,16
 
     sti
     iretq
@@ -323,9 +323,6 @@ idt_init:
     ret
 
 ; ===================== Interrupt Control Functions =====================
-idt_load:
-    lidt [rel idt_ptr]
-    ret
 
 enable_interrupts:
     sti

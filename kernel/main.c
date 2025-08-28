@@ -8,6 +8,11 @@ void kmain(
     PERILUNE_MEMORY_DATA *MemoryData,
     PERILUNE_FRAME_BUFFER_INFO *FrameBufferInfo
 ){
+    gdt_init();
+    tss_init();
+    idt_init();
+    enable_interrupts();
+
     draw_init(FrameBufferInfo,200,200,640,400);
 
     parse_acpi_tables(MemoryData);
@@ -15,14 +20,10 @@ void kmain(
 
     draw_str(FrameBufferInfo,0,"ccccc");
 
-    uint64 bufn=MemoryData->MemoryMapSize/MemoryData->DescriptorSize;
-    memory_descriptor buf[bufn];
-    memory_descriptor_init(buf,MemoryData,&bufn);
+    memory_descriptor_init(MemoryData);
+    void *p=kmalloc(100,4);
 
-    gdt_init();
-    tss_init();
-    idt_init();
-    enable_interrupts();
+    kfree(p);
 
     while(1){
         __asm__("hlt");

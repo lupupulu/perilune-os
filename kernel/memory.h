@@ -18,19 +18,27 @@ typedef unsigned int       uint32;
 typedef signed   long long int64;
 typedef unsigned long long uint64;
 
+typedef struct memory_list_node{
+    void *start;
+    uint64 size;
+    struct memory_list_node *next;
+    struct memory_list_node *last;
+}memory_list_node;
+
 typedef struct {
     void *start_addr;
-    unsigned long long size;
-    // void *virtual_start_addr;
+    uint64 size;
+    uint64 used;
+    memory_list_node *head;
 }memory_descriptor;
 
-void memory_descriptor_init(
-    memory_descriptor *buf,
-    PERILUNE_MEMORY_DATA *memory_data,
-    uint64 *buf_n
-);
+void memory_descriptor_init(PERILUNE_MEMORY_DATA *memory_data);
+
+void *kmalloc(uint64 size,uint64 align);
+void kfree(void *ptr);
 
 void kmemset(void *p,uint8 v,uint64 size);
 int64 kmemcmp(const void *a,const void *b,uint64 size);
+void kmemcpy(void *dst,const char *src,uint64 size);
 
 #endif

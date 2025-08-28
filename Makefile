@@ -1,9 +1,22 @@
-CC = gcc -std=c99 -g -m64 -O2
-MINGW = x86_64-w64-mingw32-gcc -std=c99 -O2 -g -m64 -DPRINT
-ASM = nasm -g
+CC = gcc -std=c99 -m64
+CFLAG = -Iboot -fno-stack-protector -fno-builtin -fno-PIC -nostdlib
+MINGW = x86_64-w64-mingw32-gcc -std=c99 -O2 -m64 -DPRINT
+ASM = nasm
 LD = ld
 QEMU = qemu-system-x86_64 -cpu qemu64
 TERMINAL = kitty
+
+DEBUG ?= 1
+OPTIMIZE ?= 1
+
+ifeq ($(DEBUG),1)
+	CC += -g
+	ASM += -g
+endif
+
+ifeq ($(OPTIMIZE),1)
+	CC += O2
+endif
 
 system/EFI/BOOT/BOOTX64.EFI: build/boot.efi build/kernel.elf
 	-mkdir system/EFI
@@ -13,23 +26,26 @@ system/EFI/BOOT/BOOTX64.EFI: build/boot.efi build/kernel.elf
 
 
 # kernrl
-build/kernel.elf: build/kernel.o build/cpu.o build/memory.o build/device.o build/print.o
+build/kernel.elf: build/kernel.o build/cpu_asm.o build/cpu_c.o build/memory.o build/device.o build/print.o
 	$(LD) -nostdlib -static -T"kernel/link.ld" -o $@ $^
 
 build/kernel.o: kernel/main.c
-	$(CC) -Iboot -fno-stack-protector -fno-builtin -fno-PIC -nostdlib -c $< -o $@
+	$(CC) $(CFLAG) -c $< -o $@
 
-build/cpu.o: kernel/cpu.asm
+build/cpu_asm.o: kernel/cpu.asm
 	$(ASM) -f elf64 $< -o $@
 
+build/cpu_c.o: kernel/cpu.c
+	$(CC) $(CFLAG) -c $< -o $@
+
 build/memory.o: kernel/memory.c
-	$(CC) -Iboot -fno-stack-protector -fno-builtin -fno-PIC -nostdlib -c $< -o $@
+	$(CC) $(CFLAG) -c $< -o $@
 
 build/device.o: kernel/device.c
-	$(CC) -Iboot -fno-stack-protector -fno-builtin -fno-PIC -nostdlib -c $< -o $@
+	$(CC) $(CFLAG) -c $< -o $@
 
 build/print.o: kernel/print.c
-	$(CC) -Iboot -fno-stack-protector -fno-builtin -fno-PIC -nostdlib -c $< -o $@
+	$(CC) $(CFLAG) -c $< -o $@
 
 
 # boot
@@ -97,4 +113,4 @@ clean:
 	-rm -rf build system
 	-mkdir build
 	-mkdir system
-	-rm perilune.iso perilune.qcow2 perilune.img
+	-rm perilune.qcow2 perilune.img

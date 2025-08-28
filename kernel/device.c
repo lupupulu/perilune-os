@@ -184,18 +184,18 @@ inline static void scan_pci_bus(uint64 base,uint8 bus){
                 function,
                 PCI_CLASS_CODE_OFFSET+2
             );
-            if(class_code==0x01&&subclass==0x08){
-                kputnx(vendor_id,4);
-                kputc(':');
-                kputnx(device_id,4);
-                kputc(':');
-                kputnx(class_code,2);
-                kputc(':');
-                kputnx(subclass,2);
-                kputc(':');
-                kputnx(prog_if,2);
-                kputc('\n');
-                draw_buffer();
+            if(class_code==0x01&&subclass==0x06&&prog_if==0x01){
+                // kputnx(vendor_id,4);
+                // kputc(':');
+                // kputnx(device_id,4);
+                // kputc(':');
+                // kputnx(class_code,2);
+                // kputc(':');
+                // kputnx(subclass,2);
+                // kputc(':');
+                // kputnx(prog_if,2);
+                // kputc('\n');
+                // draw_buffer();
             }
             if((header_type&0x7F)==PCI_HEADER_TYPE_BRIDGE){
                 uint8 secondary_bus=pci_read_config8(
@@ -230,7 +230,7 @@ void enumerate_pci_devices(MCFG *mcfg){
         kputd((entries+i)->end_bus);
         kputc('\n');
         draw_buffer();
-        for(uint8 bus=(entries+i)->start_bus;bus<=(entries+i)->end_bus;bus++){
+        for(uint16 bus=(entries+i)->start_bus;bus<=(entries+i)->end_bus;bus++){
             scan_pci_bus((entries+i)->base_address,bus);
         }
     }
