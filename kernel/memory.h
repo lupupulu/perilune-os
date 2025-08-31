@@ -23,6 +23,7 @@ typedef struct memory_list_node{
     uint64 size;
     struct memory_list_node *next;
     struct memory_list_node *last;
+    uint32 buf_n;
 }memory_list_node;
 
 typedef struct {
@@ -34,7 +35,14 @@ typedef struct {
 
 void memory_descriptor_init(PERILUNE_MEMORY_DATA *memory_data);
 
-void *kmalloc(uint64 size,uint64 align);
+#ifndef MEMORY_DEFAULT_ALIGN
+#define MEMORY_DEFAULT_ALIGN 16
+#endif
+
+void *kmalloc_align(uint64 size,uint64 align);
+#define kmalloc(size) kmalloc_align(size,MEMORY_DEFAULT_ALIGN)
+void *krealloc_align(void *src,uint64 size,uint64 align);
+#define krealloc(src,size) krealloc_align(src,size,MEMORY_DEFAULT_ALIGN)
 void kfree(void *ptr);
 
 void kmemset(void *p,uint8 v,uint64 size);

@@ -9,6 +9,7 @@ extern void idt_init(void);
 extern void enable_interrupts(void);
 extern void disable_interrupts(void);
 extern void enable_syscall(void);
+extern void start_aps(void);
 
 typedef struct {
     uint64 r15;
@@ -35,7 +36,6 @@ typedef struct {
     uint64 ss;
 }interrupt_frame;
 void interrupt_handler(interrupt_frame *stack);
-void handle_exception(interrupt_frame *stack);
-void irq_handler(interrupt_frame *stack);
+void syscall_handler(interrupt_frame *stack);
 
 #endif

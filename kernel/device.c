@@ -1,6 +1,7 @@
 #include "device.h"
 #include "memory.h"
 #include "print.h"
+#include "build/ap_trampoline.h"
 
 #define ACPI_SIGNATURE_FADT 0x50434146  // 'FACP'
 #define ACPI_SIGNATURE_APIC 0x43495041  // 'APIC'
@@ -79,6 +80,116 @@ void parse_acpi_tables(PERILUNE_MEMORY_DATA *MemoryData){
         MemoryData->AcpiData.XSDT=root_table_addr;
     }
 }
+
+#ifndef MAX_CPU_CORE_INFO
+#define MAX_CPU_CORE_INFO 256
+#endif
+cpu_core_info cpu_core[MAX_CPU_CORE_INFO];
+uint32 cpu_count=0;
+uint32 lapic_base_addr=0;
+
+void parse_madt_entires(MADT *madt){
+    if(!madt||kmemcmp(madt->header.signature,"APIC",4)!=0){
+        return;
+    }
+
+    uint32 madt_length=madt->header.length;
+    uint8 *madt_end=(uint8*)madt+madt_length;
+    uint8 *entry_ptr=(uint8*)madt+sizeof(MADT);
+
+    cpu_count=0;
+
+    while(entry_ptr<madt_end) {
+        MADT_ENTRY_HEADER *entry=(MADT_ENTRY_HEADER*)entry_ptr;
+
+        switch(entry->type){
+        case 0: // Processor Local APIC
+            if(cpu_count<MAX_CPU_CORE_INFO){
+                MADT_PROCESSOR_LOCAL_APIC* lapic=
+                    (MADT_PROCESSOR_LOCAL_APIC*)entry;
+                if(lapic->flags&1){
+                    cpu_core[cpu_count].acpi_processor_id=
+                        lapic->acpi_processor_id;
+                    cpu_core[cpu_count].apic_id=lapic->apic_id;
+                    cpu_core[cpu_count].flags=lapic->flags;
+                    cpu_count++;
+                }
+            }
+            break;
+
+        case 1: // I/O APIC
+            break;
+
+        case 2: // Interrupt Source Override
+            break;
+
+        case 4: // Non-maskable Interrupt (NMI)
+            break;
+
+        case 5: // Local APIC Address Override
+            MADT_LOCAL_APIC_ADDRESS_OVERRIDE *override=
+                (MADT_LOCAL_APIC_ADDRESS_OVERRIDE*)entry;
+            lapic_base_addr=override->local_apic_address;
+            break;
+        }
+
+        entry_ptr+=entry->length;
+    }
+}
+
+
+volatile uint8 ap_started[MAX_CPU_CORE_INFO]={0};
+void *ap_stacks[MAX_CPU_CORE_INFO];
+
+int init_ap_stacks(uint64 size){
+    for(uint32 i=1;i<cpu_count;i++){
+        ap_stacks[i]=kmalloc(size);
+        if(!ap_stacks[i]){
+            return -1;
+        }
+        if(ap_stacks[i]){
+            ap_stacks[i]+=size;
+        }
+    }
+
+    return 0;
+}
+
+
+// static inline uint32 get_apic_id(void){
+//     uint32 *lapic_base_addr=(void*)0x1000-sizeof(uint64)*2;
+//     return *(volatile uint32*)(lapic_base_addr+0x20)>>24;
+// }
+// static inline void load_gdt(void){
+//     __asm__("lgdt [gdt_descriptor]");
+// }
+// static inline void load_idt(void){
+//     __asm__("lidt [idt_ptr]");
+// }
+
+// #include "cpu.h"
+// void ap_init(void){
+//     uint32 apic_id=get_apic_id();
+//     uint32 cpu_index=0;
+//     uint32 *cpu_count=(void*)0x1000-sizeof(uint64);
+//     for(uint32 i=0;i<*cpu_count;i++){
+//         if(cpu_core[i].apic_id==apic_id){
+//             cpu_index=i;
+//             break;
+//         }
+//     }
+//     ap_started[cpu_index]=1;
+
+//     load_gdt();
+//     load_idt();
+//     enable_interrupts();
+    
+//     while(1){
+//         __asm__("hlt");
+//     }
+// }
+
+
 
 #define PCI_VENDOR_ID_OFFSET   0x00
 #define PCI_DEVICE_ID_OFFSET   0x02
@@ -211,7 +322,7 @@ inline static void scan_pci_bus(uint64 base,uint8 bus){
     }
 }
 
-void enumerate_pci_devices(MCFG *mcfg){
+void parse_mcfg_entires(MCFG *mcfg){
     if(!mcfg){
         return ;
     }

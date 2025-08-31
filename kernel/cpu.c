@@ -8,6 +8,20 @@ inline static void send_eoi(uint8 irq){
     outb(0x20,0x20);
 }
 
+static inline void handle_exception(interrupt_frame *stack){
+    // kmemset(stack,0,sizeof(interrupt_frame));
+}
+
+static inline void irq_handler(interrupt_frame *stack){
+    switch(stack->interrupt_number-32){
+    case 0:
+        break;
+    case 1:
+        uint8 scancode=inb(0x60);
+        break;
+    }
+}
+
 void interrupt_handler(interrupt_frame *stack){
     if(stack->interrupt_number<32){
         handle_exception(stack);
@@ -18,14 +32,5 @@ void interrupt_handler(interrupt_frame *stack){
     }
 }
 
-void handle_exception(interrupt_frame *frame){}
-
-void irq_handler(interrupt_frame *stack){
-    switch(stack->interrupt_number-32){
-    case 0:
-        break;
-    case 1:
-        uint8 scancode=inb(0x60);
-        break;
-    }
+void syscall_handler(interrupt_frame *stack){
 }

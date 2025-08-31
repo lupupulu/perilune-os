@@ -57,6 +57,40 @@ typedef struct {
 }MADT;
 
 typedef struct {
+    uint8 type;
+    uint8 length;
+}MADT_ENTRY_HEADER;
+
+typedef struct {
+    MADT_ENTRY_HEADER header;
+    uint8 acpi_processor_id;
+    uint8 apic_id;
+    uint32 flags;
+}MADT_PROCESSOR_LOCAL_APIC;
+
+typedef struct {
+    MADT_ENTRY_HEADER header;
+    uint8 io_apic_id;
+    uint8 reserved;
+    uint32 io_apic_address;
+    uint32 global_system_interrupt_base;
+}MADT_IO_APIC;
+
+typedef struct {
+    MADT_ENTRY_HEADER header;
+    uint8 bus;
+    uint8 source;
+    uint32 interrupt;
+    uint16 flags;
+}MADT_INTERRUPT_SOURCE_OVERRIDE;
+
+typedef struct {
+    MADT_ENTRY_HEADER header;
+    uint16 flags;
+    uint32 local_apic_address;
+}MADT_LOCAL_APIC_ADDRESS_OVERRIDE;
+
+typedef struct {
     ACPI_SDT_HEADER header;
     uint64 reserved;
 }MCFG;
@@ -71,12 +105,23 @@ typedef struct {
 
 #pragma pack(pop)
 
+
+typedef struct {
+    uint8 acpi_processor_id;
+    uint8 apic_id;
+    uint32 flags;
+}cpu_core_info;
 void parse_acpi_tables(PERILUNE_MEMORY_DATA *memory_data);
 
-void enumerate_pci_devices(MCFG *mcfg);
+void parse_madt_entires(MADT *madt);
+
+extern unsigned char ap_trampoline_bin[];
+extern unsigned long ap_trampoline_size;
+int init_ap_stacks(uint64 size);
+
+void parse_mcfg_entires(MCFG *mcfg);
 
 
-// AHCI数据结构
 typedef struct {
     uint32 clb;     // Command List Base Address
     uint32 clbu;    // Command List Base Address Upper 32 Bits
